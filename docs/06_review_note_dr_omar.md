@@ -1,4 +1,4 @@
-# Review note for Dr. Omar Elzaki — AV-Ready-Saudi (Ali Ezzat, 29 Nov 2026)
+# Review note for Dr. Omar Elzaki — AV-Ready-Saudi (Ali Ezzat, 28 Nov 2026)
 
 Purpose: show what changed since the review of 24 Nov, why, and what the Gold table and the models now say.
 Everything is still **100 % real data** (0 % generated, imputed or projected), and there is still **exactly one Gold
@@ -17,7 +17,7 @@ diagrams: [07_erd.md](07_erd.md); results: [reports/04_eda_and_models.md](report
 | 6 | The hypothesis "weather causes more accidents" was not tested properly. | Tested at region-year level with group cross-validation and year-adjusted rank tests: **null result** (see §4). |
 | 7 | Heat was listed as a gap. | Measured: 6.1 % of Saudi hours are ≥ 40 °C; Phoenix, where AV fleets run commercially, has 7.5 %. |
 | 8 | The weather ↔ AV relation existed only as text inside SQL CASE statements, and some foreign keys were missing. | One vocabulary table, `silver.dim_condition`, one day-type function `silver.fn_day_type`, and **18 declared foreign keys** (all checked as trusted). ERD in `docs/07_erd.md`. |
-| 9 | EDA had 3 queries without the Unit 5 OLAP operators; no ML code existed. | `sql/04_analysis.sql`: 9 queries with ROLLUP, CUBE, GROUPING SETS, GROUPING(), RANK, NTILE, LAG and written findings. `python/05_readiness_model.py`: readiness score, clustering, supervised test, sensitivity. |
+| 9 | EDA had 3 queries without the Unit 5 OLAP operators; no ML code, metadata catalog or semantic views existed. | `sql/04_analysis.sql`: 15 queries with ROLLUP, CUBE, GROUPING SETS, GROUPING(), RANK, DENSE_RANK, NTILE, LAG, PERCENTILE_CONT, Pearson r and written findings. `sql/05_metadata.sql` (catalog, lineage, 386-column NULL profile), `sql/06_semantic.sql` (4 metric views on Gold), `python/05_readiness_model.py`, `notebooks/av_ready_saudi_results.ipynb`, and `docs/reports/AV-Ready-Saudi_reports_draft.pdf`. |
 
 ## 2. Data (all real)
 
@@ -69,9 +69,10 @@ env_readiness_cons = the same, with Saudi dry haze also weight 0
 
 ## 5. Checks (run of 28 Nov 2026)
 
-67 quality checks, all PASS (Bronze 11 · Silver 35 · Gold 20 · rollback 1). The SQL Gold equals the independent pandas
-rebuild on all 780 rows and 64 columns; the regression cross-check agrees with the SQL relative risks; national accident
-totals equal GASTAT's published totals; traffic totals equal GASTAT's national row.
+93 quality checks, all PASS (Bronze 11 · Silver 35 · rollback 1 · Gold 20 · Metadata 11 · Semantic 15). The SQL Gold equals
+the independent pandas rebuild on all 780 rows and 66 columns (64 value columns compared column-by-column); the regression
+cross-check agrees with the SQL relative risks; all four semantic views reconcile with Gold and Silver; national accident
+totals equal GASTAT's published totals; traffic totals equal GASTAT's national row. Defence queries are in `sql/demo/defence_demo.sql`.
 
 ## 6. Limitations we will state in the paper
 
