@@ -1,0 +1,105 @@
+digraph lineage {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=11, nodesep=0.18, ranksep=0.9, dpi=300, label="AV-Ready-Saudi - table-level lineage (from metadata.lineage_tables). Boxes without arrows are lookup tables used in joins and the Silver reject log.", labelloc=t];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=9, penwidth=1.2];
+  edge [color="#8A8A8A", arrowsize=0.6, fontname="Helvetica", fontsize=7, fontcolor="#555555"];
+  subgraph cluster_raw { label="Raw files (Data/raw)"; style="rounded"; color="#7F7F7F"; fontcolor="#7F7F7F";
+    CA_DMV_disengagements_8_CSV [label="CA DMV disengagements
+8 CSV", fillcolor="#F2F2F2", color="#7F7F7F"];
+    CA_DMV_mileage_8_CSV [label="CA DMV mileage
+8 CSV", fillcolor="#F2F2F2", color="#7F7F7F"];
+    GASTAT_census_2022_1_CSV [label="GASTAT census 2022
+1 CSV", fillcolor="#F2F2F2", color="#7F7F7F"];
+    GASTAT_transport_statistics_4_XLSX_workbooks [label="GASTAT transport statistics
+4 XLSX workbooks", fillcolor="#F2F2F2", color="#7F7F7F"];
+    NHTSA_SGO_ADS_crashes_2_CSV [label="NHTSA SGO ADS crashes
+2 CSV", fillcolor="#F2F2F2", color="#7F7F7F"];
+    NOAA_Global_Hourly_90_CSV__13_SA___4_US_stations_ [label="NOAA Global Hourly
+90 CSV (13 SA + 4 US stations)", fillcolor="#F2F2F2", color="#7F7F7F"];
+  }
+  subgraph cluster_bronze { label="Bronze (raw text + provenance)"; style="rounded"; color="#A0522D"; fontcolor="#A0522D";
+    bronze_dmv_disengagements [label="bronze.dmv_disengagements", fillcolor="#F6E3D3", color="#A0522D"];
+    bronze_dmv_mileage [label="bronze.dmv_mileage", fillcolor="#F6E3D3", color="#A0522D"];
+    bronze_gastat_cells [label="bronze.gastat_cells", fillcolor="#F6E3D3", color="#A0522D"];
+    bronze_gastat_population [label="bronze.gastat_population", fillcolor="#F6E3D3", color="#A0522D"];
+    bronze_nhtsa_sgo_ads [label="bronze.nhtsa_sgo_ads", fillcolor="#F6E3D3", color="#A0522D"];
+    bronze_noaa_hourly [label="bronze.noaa_hourly", fillcolor="#F6E3D3", color="#A0522D"];
+  }
+  subgraph cluster_silver { label="Silver (clean, typed, keyed)"; style="rounded"; color="#5F6368"; fontcolor="#5F6368";
+    silver_accidents_region_year [label="silver.accidents_region_year", fillcolor="#E8EAED", color="#5F6368"];
+    silver_dim_condition [label="silver.dim_condition", fillcolor="#E8EAED", color="#5F6368"];
+    silver_dim_region [label="silver.dim_region", fillcolor="#E8EAED", color="#5F6368"];
+    silver_dim_station [label="silver.dim_station", fillcolor="#E8EAED", color="#5F6368"];
+    silver_dmv_disengagement [label="silver.dmv_disengagement", fillcolor="#E8EAED", color="#5F6368"];
+    silver_dmv_mileage_monthly [label="silver.dmv_mileage_monthly", fillcolor="#E8EAED", color="#5F6368"];
+    silver_gastat_sheet_map [label="silver.gastat_sheet_map", fillcolor="#E8EAED", color="#5F6368"];
+    silver_gastat_traffic_map [label="silver.gastat_traffic_map", fillcolor="#E8EAED", color="#5F6368"];
+    silver_nhtsa_crash [label="silver.nhtsa_crash", fillcolor="#E8EAED", color="#5F6368"];
+    silver_population_region_year [label="silver.population_region_year", fillcolor="#E8EAED", color="#5F6368"];
+    silver_region_alias [label="silver.region_alias", fillcolor="#E8EAED", color="#5F6368"];
+    silver_region_service_2025 [label="silver.region_service_2025", fillcolor="#E8EAED", color="#5F6368"];
+    silver_reject_log [label="silver.reject_log", fillcolor="#E8EAED", color="#5F6368"];
+    silver_roads_region_year [label="silver.roads_region_year", fillcolor="#E8EAED", color="#5F6368"];
+    silver_traffic_region_month [label="silver.traffic_region_month", fillcolor="#E8EAED", color="#5F6368"];
+    silver_weather_obs [label="silver.weather_obs", fillcolor="#E8EAED", color="#5F6368"];
+  }
+  subgraph cluster_prep { label="prep (work tables for Gold)"; style="rounded"; color="#3B6EA8"; fontcolor="#3B6EA8";
+    prep_av_relative_risk [label="prep.av_relative_risk", fillcolor="#E3EEF9", color="#3B6EA8"];
+    prep_saudi_region_month [label="prep.saudi_region_month", fillcolor="#E3EEF9", color="#3B6EA8"];
+    prep_weather_station_day [label="prep.weather_station_day", fillcolor="#E3EEF9", color="#3B6EA8"];
+    prep_weather_station_hour [label="prep.weather_station_hour", fillcolor="#E3EEF9", color="#3B6EA8"];
+  }
+  subgraph cluster_gold { label="Gold (ONE table)"; style="rounded"; color="#B8860B"; fontcolor="#B8860B";
+    gold_av_readiness_region_month [label="gold.av_readiness_region_month", fillcolor="#FFF1C2", color="#B8860B", penwidth=2.2];
+  }
+  subgraph cluster_semantic { label="semantic (metric views)"; style="rounded"; color="#2E7D32"; fontcolor="#2E7D32";
+    semantic_v_conditions_region_season [label="semantic.v_conditions_region_season", fillcolor="#E2F3E6", color="#2E7D32"];
+    semantic_v_ml_region_month_features [label="semantic.v_ml_region_month_features", fillcolor="#E2F3E6", color="#2E7D32"];
+    semantic_v_safety_national_year [label="semantic.v_safety_national_year", fillcolor="#E2F3E6", color="#2E7D32"];
+    semantic_v_safety_region_year [label="semantic.v_safety_region_year", fillcolor="#E2F3E6", color="#2E7D32"];
+  }
+  NOAA_Global_Hourly_90_CSV__13_SA___4_US_stations_ -> bronze_noaa_hourly;
+  GASTAT_transport_statistics_4_XLSX_workbooks -> bronze_gastat_cells;
+  GASTAT_census_2022_1_CSV -> bronze_gastat_population;
+  CA_DMV_disengagements_8_CSV -> bronze_dmv_disengagements;
+  CA_DMV_mileage_8_CSV -> bronze_dmv_mileage;
+  NHTSA_SGO_ADS_crashes_2_CSV -> bronze_nhtsa_sgo_ads;
+  bronze_noaa_hourly -> silver_weather_obs;
+  bronze_gastat_cells -> silver_accidents_region_year;
+  bronze_gastat_cells -> silver_roads_region_year;
+  bronze_gastat_cells -> silver_traffic_region_month;
+  bronze_gastat_cells -> silver_region_service_2025;
+  bronze_gastat_population -> silver_population_region_year;
+  bronze_gastat_cells -> silver_population_region_year;
+  bronze_dmv_disengagements -> silver_dmv_disengagement;
+  bronze_dmv_mileage -> silver_dmv_mileage_monthly;
+  bronze_nhtsa_sgo_ads -> silver_nhtsa_crash;
+  silver_weather_obs -> prep_weather_station_hour;
+  prep_weather_station_hour -> prep_weather_station_day;
+  prep_weather_station_hour -> prep_saudi_region_month;
+  prep_weather_station_day -> prep_saudi_region_month;
+  silver_nhtsa_crash -> prep_av_relative_risk;
+  prep_weather_station_hour -> prep_av_relative_risk;
+  silver_dmv_disengagement -> prep_av_relative_risk;
+  silver_dmv_mileage_monthly -> prep_av_relative_risk;
+  prep_weather_station_day -> prep_av_relative_risk;
+  silver_dim_region -> gold_av_readiness_region_month [label="region_code + calendar"];
+  silver_dim_station -> gold_av_readiness_region_month [label="region_code + calendar"];
+  prep_saudi_region_month -> gold_av_readiness_region_month [label="LEFT JOIN
+region_code + month_start"];
+  prep_av_relative_risk -> gold_av_readiness_region_month [label="scalar RR
+"];
+  silver_traffic_region_month -> gold_av_readiness_region_month [label="LEFT JOIN
+region_code + month_start"];
+  silver_accidents_region_year -> gold_av_readiness_region_month [label="LEFT JOIN
+region_code + data_year"];
+  silver_population_region_year -> gold_av_readiness_region_month [label="LEFT JOIN
+region_code + data_year"];
+  silver_roads_region_year -> gold_av_readiness_region_month [label="LEFT JOIN
+region_code + data_year"];
+  silver_region_service_2025 -> gold_av_readiness_region_month [label="LEFT JOIN
+region_code"];
+  gold_av_readiness_region_month -> semantic_v_conditions_region_season;
+  gold_av_readiness_region_month -> semantic_v_safety_region_year;
+  gold_av_readiness_region_month -> semantic_v_safety_national_year;
+  gold_av_readiness_region_month -> semantic_v_ml_region_month_features;
+}

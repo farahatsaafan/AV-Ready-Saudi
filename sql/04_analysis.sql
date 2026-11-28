@@ -1,7 +1,8 @@
 -- ==============================================================================
 -- Project : AV-Ready-Saudi
--- Script  : 04_analysis.sql  -  EDA suite on the ONE Gold table (reads nothing else)
--- Unit 5 OLAP: ROLLUP, CUBE, GROUPING SETS, GROUPING(); window functions RANK / NTILE / LAG.
+-- Script  : 04_analysis.sql  -  EDA suite on the ONE Gold table (reads nothing else): 15 queries, E1-E15
+-- Unit 5 OLAP: ROLLUP, CUBE, GROUPING SETS, GROUPING(); window functions RANK / DENSE_RANK / NTILE / LAG,
+-- PERCENTILE_CONT; Pearson correlation computed in SQL.
 -- Grain reminder: Gold is region x month. Accident columns are ANNUAL values repeated on the 12 months
 -- of a year: they are always reduced to one row per region-year with MAX (never SUM over months).
 -- Each query states its business question; the findings of the last run are written under it.
@@ -196,4 +197,128 @@ SELECT region_code, month_start, wx_hours_observed, wx_coverage_pct,
 FROM gold.av_readiness_region_month
 WHERE wx_complete = 0
 ORDER BY reason, region_code, month_start;
+
+-- ------------------------------------------------------------------------------
+-- E10. Seasonality of dust and dry haze by calendar month (national)
+-- Business question: in which months of the year is AV operation most limited by obscured air?
+-- Finding (run of 28 Nov 2026): March is the most obscured month nationally (dust 6.77 %, dry haze 1.26 %, env_readiness_cons 0.917),
+--   then May (6.07 % / 0.93 %) and April (5.15 % / 1.19 %); October and November are the clearest (dust 1.01 % and 0.81 %,
+--   readiness 0.981). Spring is the hard season for AV operation. Aug-Dec have 52 region-months (no complete 2025 months).
+-- ------------------------------------------------------------------------------
+;WITH m AS (
+    SELECT [month], AVG(CAST(share_dust_hours AS FLOAT)) AS dust, AVG(CAST(share_haze_dry_hours AS FLOAT)) AS haze_dry,
+           AVG(CAST(env_readiness_cons AS FLOAT)) AS readiness, COUNT(*) AS region_months
+    FROM gold.av_readiness_region_month WHERE wx_complete = 1 GROUP BY [month]
+)
+SELECT [month], region_months, CAST(100 * dust AS DECIMAL(6,2)) AS dust_pct, CAST(100 * haze_dry AS DECIMAL(6,2)) AS haze_dry_pct,
+       CAST(readiness AS DECIMAL(6,4)) AS env_readiness_cons,
+       RANK() OVER (ORDER BY dust + haze_dry DESC) AS obscured_rank
+FROM m ORDER BY [month];
+
+-- ------------------------------------------------------------------------------
+-- E11. Extreme heat in summer
+-- Business question: which regions spend the most summer hours at 45 degC or more (sensor and battery thermal stress)?
+-- Finding (run of 28 Nov 2026): EAS spends 12.81 % of its summer hours at >= 45 degC (37.6 % at >= 40 degC, highest report 50.0 degC),
+--   then MED 5.49 %, RIY 4.84 % and QAS 4.74 %. ASR, BAH, HAI, JAZ and NAJ never reach 45 degC. Heat is not an
+--   uncovered condition: Phoenix, where AV fleets run commercially, has more hours >= 40 degC (7.5 %) than Saudi (6.1 %).
+-- ------------------------------------------------------------------------------
+SELECT region_code,
+       CAST(100 * AVG(CAST(share_hot45_hours AS FLOAT)) AS DECIMAL(6,2)) AS hot45_pct_summer,
+       CAST(100 * AVG(CAST(share_hot40_hours AS FLOAT)) AS DECIMAL(6,2)) AS hot40_pct_summer,
+       MAX(temp_max_c) AS highest_temp_c,
+       DENSE_RANK() OVER (ORDER BY AVG(CAST(share_hot45_hours AS FLOAT)) DESC) AS heat_rank
+FROM gold.av_readiness_region_month
+WHERE wx_complete = 1 AND season = 'summer'
+GROUP BY region_code
+ORDER BY heat_rank, region_code;
+
+-- ------------------------------------------------------------------------------
+-- E12. Moist fog or dry haze? (what kind of obscured air each region has)
+-- Business question: when the air is obscured without dust, is it moist fog (coastal) or dry mineral haze (inland)?
+--                    They need different sensor answers, and only moist fog resembles California's.
+-- Finding (run of 28 Nov 2026): obscured air without dust is mostly moist fog in QAS (92 % moist), HAI, NBR, JOF and RIY, and mostly dry
+--   haze in JAZ (97 % dry, 5.12 % of all hours), NAJ, MAK, BAH, TAB, MED, ASR and EAS. Only the moist part resembles
+--   California fog; the dry part is mineral dust haze, which is why env_readiness_cons gives it weight 0.
+--   (mean_dew_spread_c is the mean over all hours of the month, not only the obscured ones.)
+-- ------------------------------------------------------------------------------
+;WITH r AS (
+    SELECT region_code,
+           AVG(CAST(share_fog_moist_hours AS FLOAT)) AS fog_moist, AVG(CAST(share_haze_dry_hours AS FLOAT)) AS haze_dry,
+           AVG(CAST(mean_dew_spread_c AS FLOAT)) AS dew_spread
+    FROM gold.av_readiness_region_month WHERE wx_complete = 1 GROUP BY region_code
+)
+SELECT region_code, CAST(100 * fog_moist AS DECIMAL(6,2)) AS fog_moist_pct, CAST(100 * haze_dry AS DECIMAL(6,2)) AS haze_dry_pct,
+       CAST(fog_moist / NULLIF(fog_moist + haze_dry, 0) AS DECIMAL(5,3)) AS moist_part_of_obscured,
+       CAST(dew_spread AS DECIMAL(5,1)) AS mean_dew_spread_all_hours_c,
+       CASE WHEN fog_moist >= haze_dry THEN 'mostly moist fog' ELSE 'mostly dry haze' END AS profile
+FROM r ORDER BY moist_part_of_obscured DESC;
+
+-- ------------------------------------------------------------------------------
+-- E13. Spread of readiness inside each region (PERCENTILE_CONT)
+-- Business question: how far do a region's bad months fall below its typical month?
+-- Finding (run of 28 Nov 2026): JAZ has the widest spread (median 0.914, P10 0.759, worst month 0.601), then NAJ (0.936 / 0.809) and
+--   RIY (0.949 / 0.856, worst 0.633). HAI and TAB are the most stable (median - P10 = 0.028). A region's average hides
+--   its bad months: the readiness score is therefore reported per season, not per year.
+-- ------------------------------------------------------------------------------
+SELECT DISTINCT region_code,
+       CAST(PERCENTILE_CONT(0.1) WITHIN GROUP (ORDER BY env_readiness_cons) OVER (PARTITION BY region_code) AS DECIMAL(6,4)) AS p10,
+       CAST(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY env_readiness_cons) OVER (PARTITION BY region_code) AS DECIMAL(6,4)) AS median,
+       CAST(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY env_readiness_cons) OVER (PARTITION BY region_code) AS DECIMAL(6,4)) AS p90,
+       CAST(MIN(env_readiness_cons) OVER (PARTITION BY region_code) AS DECIMAL(6,4)) AS worst_month_value,
+       CAST(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY env_readiness_cons) OVER (PARTITION BY region_code)
+          - PERCENTILE_CONT(0.1) WITHIN GROUP (ORDER BY env_readiness_cons) OVER (PARTITION BY region_code) AS DECIMAL(6,4)) AS median_minus_p10
+FROM gold.av_readiness_region_month
+WHERE wx_complete = 1
+ORDER BY median_minus_p10 DESC;
+
+-- ------------------------------------------------------------------------------
+-- E14. Road infrastructure and road deaths (region-year, 2022-2025; one row per region-year via MAX)
+-- Business question: do regions with a larger divided-highway share of their intercity network have lower death rates?
+-- Finding (run of 28 Nov 2026): EAS has the largest divided-highway share (0.409) and the lowest death rate (9.01 per 100k); BAH has the
+--   smallest share (0.113) and one of the highest death rates (20.92). TAB is the exception: a high divided share (0.314)
+--   and the highest death rate (21.95), so divided roads alone do not explain safety.
+-- ------------------------------------------------------------------------------
+;WITH ry AS (
+    SELECT region_code, [year], MAX(intercity_divided_share) AS divided, MAX(road_km_per_1000_people) AS road_km,
+           MAX(acc_deaths_per_100k) AS deaths_100k
+    FROM gold.av_readiness_region_month WHERE [year] BETWEEN 2022 AND 2025 GROUP BY region_code, [year]
+), r AS (
+    SELECT region_code, AVG(CAST(divided AS FLOAT)) AS divided, AVG(CAST(road_km AS FLOAT)) AS road_km, AVG(CAST(deaths_100k AS FLOAT)) AS deaths_100k
+    FROM ry GROUP BY region_code
+)
+SELECT region_code, CAST(divided AS DECIMAL(5,3)) AS divided_share, CAST(road_km AS DECIMAL(7,2)) AS road_km_per_1000,
+       CAST(deaths_100k AS DECIMAL(6,2)) AS deaths_per_100k,
+       NTILE(3) OVER (ORDER BY divided DESC) AS divided_tier_1_high,
+       RANK() OVER (ORDER BY deaths_100k ASC) AS safest_rank
+FROM r ORDER BY divided DESC;
+
+-- ------------------------------------------------------------------------------
+-- E15. Pearson correlations computed in SQL (region-year)
+-- Business question: which Gold factors move together with accident rates across region-years?
+--                    (association only, not cause; n = region-years with both values)
+-- Finding (run of 28 Nov 2026): divided-road share vs deaths per 100k r = -0.34 and road km per 1000 people vs deaths r = +0.35
+--   (n = 39 region-years, 2022-2024): regions with sparse, long rural networks have more deaths per person, regions with
+--   more divided highways fewer. Weather does not line up with accident rates: obscured share vs serious r = 0.01, vs
+--   deaths r = 0.12 (n = 52, 2021-2024), consistent with E8 and report 04. Association only; the years of one region
+--   are not independent.
+-- ------------------------------------------------------------------------------
+;WITH ry AS (
+    SELECT region_code, [year],
+           AVG(CAST(CASE WHEN wx_complete = 1 THEN share_dust_hours + share_haze_dry_hours END AS FLOAT)) AS obscured,
+           MAX(CAST(intercity_divided_share AS FLOAT)) AS divided, MAX(CAST(road_km_per_1000_people AS FLOAT)) AS road_km,
+           MAX(CAST(acc_serious_per_100k AS FLOAT)) AS serious_100k, MAX(CAST(acc_deaths_per_100k AS FLOAT)) AS deaths_100k
+    FROM gold.av_readiness_region_month WHERE [year] <= 2024 GROUP BY region_code, [year]
+), pairs AS (
+    SELECT 'obscured share vs serious per 100k' AS pair, obscured AS x, serious_100k AS y FROM ry
+    UNION ALL SELECT 'obscured share vs deaths per 100k', obscured, deaths_100k FROM ry
+    UNION ALL SELECT 'divided-road share vs deaths per 100k', divided, deaths_100k FROM ry
+    UNION ALL SELECT 'road km per 1000 people vs deaths per 100k', road_km, deaths_100k FROM ry
+)
+SELECT pair, COUNT(*) AS n,
+       CAST((COUNT(*) * SUM(x * y) - SUM(x) * SUM(y))
+            / NULLIF(SQRT(COUNT(*) * SUM(x * x) - SUM(x) * SUM(x)) * SQRT(COUNT(*) * SUM(y * y) - SUM(y) * SUM(y)), 0)
+            AS DECIMAL(5,3)) AS pearson_r
+FROM pairs WHERE x IS NOT NULL AND y IS NOT NULL
+GROUP BY pair ORDER BY ABS((COUNT(*) * SUM(x * y) - SUM(x) * SUM(y))
+            / NULLIF(SQRT(COUNT(*) * SUM(x * x) - SUM(x) * SUM(x)) * SQRT(COUNT(*) * SUM(y * y) - SUM(y) * SUM(y)), 0)) DESC;
 GO

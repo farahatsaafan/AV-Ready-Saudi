@@ -4,12 +4,14 @@
 #
 #   1. python/00_land_raw.py         Data/raw  -> Data/landing/*.tsv  (format only)
 #   2. sql/00_init.sql .. 03_gold.sql + load procedures   Bronze -> Silver -> Gold
-#   3. sql/quality/*.sql             validation, reconciliation, Gold checks + data shares; sql/04_analysis.sql (EDA)
+#      sql/05_metadata.sql + 06_semantic.sql   catalog + lineage + NULL profile (schema metadata), semantic views
+#   3. sql/quality/*.sql             validation, reconciliation, Gold, metadata and semantic checks; sql/04_analysis.sql (EDA, 15 queries)
 #   4. python/02_reference_gold.py   independent pandas rebuild (Silver -> prep -> Gold)
 #   5. python/04_av_evidence_models.py  GLM cross-check of the AV relative risks + forest plot
 #   6. export Gold -> Data/gold_export/gold_av_readiness_region_month.csv, then compare SQL Gold with the reference
 #   7. python/05_readiness_model.py  readiness score, clustering, supervised test, sensitivity, figures
 #   8. python/06_run_notebook.py     runs notebooks/av_ready_saudi_results.ipynb: paper figures + tables
+#   9. python/07_lineage_diagram.py + 08_metadata_docs.py   lineage diagram, Gold feature description, SQL EDA findings
 #
 # Usage (from the project folder):
 #   SA_PASSWORD='your-sa-password' bash run_pipeline_mac.sh
@@ -72,12 +74,17 @@ run 02_silver.sql
 query "EXEC silver.load_silver;"
 run 03_gold.sql
 query "EXEC gold.load_gold;"
+run 05_metadata.sql
+query "EXEC metadata.apply_gold_descriptions; EXEC metadata.profile_columns;"
+run 06_semantic.sql
 
 echo ">>> 3. Quality checks"
 run quality/01_bronze_validation.sql
 run quality/02_silver_reconciliation.sql
 run quality/03_gold_checks.sql
 run quality/04_rollback_demo.sql
+run quality/05_metadata_checks.sql
+run quality/06_semantic_checks.sql
 
 echo ">>> 3b. EDA suite on the Gold table (sql/04_analysis.sql)"
 run 04_analysis.sql
@@ -109,6 +116,12 @@ docker exec -e SQLCMDPASSWORD="$PW" "$C" "$SQLCMD_IN_CONTAINER" -S localhost -U 
 docker exec -e SQLCMDPASSWORD="$PW" "$C" "$SQLCMD_IN_CONTAINER" -S localhost -U sa -C -b -f 65001 -d av_ready_saudi_dw \
   -h -1 -W -w 65535 -s $'\t' -Q "SET NOCOUNT ON; SELECT * FROM prep.av_relative_risk ORDER BY event_source, factor, condition_code;" \
   | grep -v '^$' >> "$RR_TSV"
+# column profile of every layer (metadata.column_profile) -> NULL % in docs/reports/05_gold_feature_description.md
+PROF_TSV=Data/gold_export/column_profile.tsv
+printf 'layer\ttable_name\tcolumn_id\tcolumn_name\tdata_type\trow_count\tnull_count\tnull_pct\tblank_count\tdistinct_count\tmin_value\tmax_value\n' > "$PROF_TSV"
+docker exec -e SQLCMDPASSWORD="$PW" "$C" "$SQLCMD_IN_CONTAINER" -S localhost -U sa -C -b -f 65001 -d av_ready_saudi_dw \
+  -h -1 -W -w 65535 -s $'\t' -Q "SET NOCOUNT ON; SELECT layer, table_name, column_id, column_name, data_type, row_count, null_count, null_pct, ISNULL(CAST(blank_count AS VARCHAR(20)), '') AS blank_count, ISNULL(CAST(distinct_count AS VARCHAR(20)), '') AS distinct_count, REPLACE(REPLACE(REPLACE(ISNULL(min_value, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS min_value, REPLACE(REPLACE(REPLACE(ISNULL(max_value, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS max_value FROM metadata.column_profile ORDER BY layer, table_name, column_id;" \
+  | grep -v '^$' >> "$PROF_TSV"
 "$PY" python/02_reference_gold.py --compare || echo "SQL Gold differs from the reference (see above)"
 
 echo
@@ -124,6 +137,11 @@ if [ -f notebooks/av_ready_saudi_results.ipynb ] && "$PY" -c "import nbformat, n
 else
   echo "Skipped: notebook packages not installed (pip install nbformat nbclient ipykernel)"
 fi
+
+echo
+echo ">>> 9. Documents from the metadata: lineage diagram, Gold feature description, SQL EDA findings"
+"$PY" python/07_lineage_diagram.py || echo "Lineage diagram failed (see above)"
+"$PY" python/08_metadata_docs.py || echo "Metadata documents failed (see above)"
 
 echo
 echo "Done. Connect: server localhost,1433 / user sa / database av_ready_saudi_dw"

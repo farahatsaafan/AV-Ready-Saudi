@@ -10,6 +10,8 @@
 --   prep   : intermediate aggregation tables used only to build Gold
 --   gold   : exactly ONE analytical table (gold.av_readiness_region_month)
 --   audit  : load log and data-quality results
+--   metadata : data catalog, lineage and column (NULL) profile - created by sql/05_metadata.sql
+--   semantic : metric views on top of the one Gold table - created by sql/06_semantic.sql
 -- ==============================================================================
 
 IF DB_ID('av_ready_saudi_dw') IS NULL
@@ -35,6 +37,8 @@ GO
 -- semantic / ml layers and an audit.load_log without the "layer" column.
 -- Those objects depended on the generated datasets and are not used any more,
 -- so they are removed here. On a fresh database this block does nothing.
+-- The current semantic layer is rebuilt on every run by sql/06_semantic.sql (after Gold),
+-- so dropping schema semantic here only clears views that would point at an old Gold.
 -- ------------------------------------------------------------------------------
 DECLARE @sql NVARCHAR(MAX) = N'';
 

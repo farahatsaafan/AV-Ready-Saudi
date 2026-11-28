@@ -3,7 +3,8 @@
 AV-Ready-Saudi - full pipeline on Windows (local SQL Server instance)
   1. python\00_land_raw.py        Data\raw -> Data\landing\*.tsv (format only)
   2. sql\00..03 + load procedures  Bronze -> Silver -> Gold
-  3. sql\quality\*.sql             checks + data shares
+  3. sql\05_metadata.sql + 06_semantic.sql   catalog, lineage, NULL profile, semantic views
+     sql\quality\*.sql             checks + data shares
   4. python\02_reference_gold.py   independent pandas rebuild (Silver -> prep -> Gold)
   5. python\04_av_evidence_models.py  GLM cross-check of the AV relative risks + forest plot
   6. export Gold -> Data\gold_export\gold_av_readiness_region_month.csv, compare SQL Gold with the reference
@@ -89,10 +90,15 @@ Run-Sql "02_silver.sql"
 Run-Query "EXEC silver.load_silver;"
 Run-Sql "03_gold.sql"
 Run-Query "EXEC gold.load_gold;"
+Run-Sql "05_metadata.sql"
+Run-Query "EXEC metadata.apply_gold_descriptions; EXEC metadata.profile_columns;"
+Run-Sql "06_semantic.sql"
 Run-Sql "quality\01_bronze_validation.sql"
 Run-Sql "quality\02_silver_reconciliation.sql"
 Run-Sql "quality\03_gold_checks.sql"
 Run-Sql "quality\04_rollback_demo.sql"
+Run-Sql "quality\05_metadata_checks.sql"
+Run-Sql "quality\06_semantic_checks.sql"
 Run-Sql "04_analysis.sql"
 
 Write-Host ">>> 02_reference_gold.py (independent pandas build)" -ForegroundColor Yellow
@@ -117,6 +123,9 @@ $rrRows = & $sqlcmd -S $ServerInstance -E -C -b -f 65001 -d av_ready_saudi_dw -h
 $rrLines = @((($rrCols | Where-Object { $_ -ne "" }) -join "`t")) + ($rrRows | Where-Object { $_ -ne "" })
 # tab-separated because evidence_note contains commas
 [System.IO.File]::WriteAllLines((Join-Path $exportDir "av_relative_risk.tsv"), $rrLines, (New-Object System.Text.UTF8Encoding($false)))
+$profRows = & $sqlcmd -S $ServerInstance -E -C -b -f 65001 -d av_ready_saudi_dw -h -1 -W -w 65535 -s "`t" -Q "SET NOCOUNT ON; SELECT layer, table_name, column_id, column_name, data_type, row_count, null_count, null_pct, ISNULL(CAST(blank_count AS VARCHAR(20)), '') AS blank_count, ISNULL(CAST(distinct_count AS VARCHAR(20)), '') AS distinct_count, REPLACE(REPLACE(REPLACE(ISNULL(min_value, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS min_value, REPLACE(REPLACE(REPLACE(ISNULL(max_value, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS max_value FROM metadata.column_profile ORDER BY layer, table_name, column_id;"
+$profLines = @("layer`ttable_name`tcolumn_id`tcolumn_name`tdata_type`trow_count`tnull_count`tnull_pct`tblank_count`tdistinct_count`tmin_value`tmax_value") + ($profRows | Where-Object { $_ -ne "" })
+[System.IO.File]::WriteAllLines((Join-Path $exportDir "column_profile.tsv"), $profLines, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "Gold exported: $goldCsv"
 & $py (Join-Path $PSScriptRoot "python\02_reference_gold.py") --compare
 if ($LASTEXITCODE -ne 0) { Write-Host "SQL Gold differs from the reference" -ForegroundColor Red }
@@ -134,5 +143,9 @@ if ($nbOk -and (Test-Path (Join-Path $PSScriptRoot "notebooks\av_ready_saudi_res
     & $py (Join-Path $PSScriptRoot "python\06_run_notebook.py")
     if ($LASTEXITCODE -ne 0) { Write-Host "Results notebook failed" -ForegroundColor Red }
 }
+
+Write-Host ">>> 07_lineage_diagram.py + 08_metadata_docs.py (lineage diagram, feature description, EDA findings)" -ForegroundColor Yellow
+& $py (Join-Path $PSScriptRoot "python\07_lineage_diagram.py")
+& $py (Join-Path $PSScriptRoot "python\08_metadata_docs.py")
 
 Write-Host "Done. Gold table: gold.av_readiness_region_month (export: Data\gold_export\)" -ForegroundColor Green
