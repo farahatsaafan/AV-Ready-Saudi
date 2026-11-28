@@ -178,6 +178,11 @@ rates (e.g. Riyadh mortality 9.99 → 9.49); each year uses its own publication.
 
 `sql/quality/03_gold_checks.sql` fails if any source family does not reach Gold.
 
+The same lineage is stored in the database (`sql/05_metadata.sql`): `metadata.v_gold_lineage` (every Gold column →
+Silver / prep → Bronze → raw file and sheet), `metadata.lineage_tables` (every hop raw → Bronze → Silver → prep → Gold →
+semantic, with procedure, join type, join key and cardinality; figure `docs/figures/lineage_tables.png`), and as
+`MS_Description` on the Gold table and each of its columns. Full feature description: `docs/reports/05_gold_feature_description.md`.
+
 ## 6. Data shares (run of 28 Nov 2026)
 
 **View 1 — real vs generated:** 1 086 572 records, **100 % real, 0 % generated / imputed / projected.**

@@ -1,6 +1,17 @@
 # Silver Layer Report — AV-Ready-Saudi
 
-Run: 28 Nov 2026 (design v2) · script `sql/02_silver.sql` · procedure `silver.load_silver`.
+Run: 28 Nov 2026 (evening, design v2) · script `sql/02_silver.sql` · procedure `silver.load_silver`. Numbers from that run
+(`Data/pipeline_run.log`, `audit.load_log`, `metadata.column_profile`).
+
+| Unit 3 deliverable | Where |
+|---|---|
+| DDL scripts | `sql/02_silver.sql` (typed tables, primary keys, 18 foreign keys across Silver / prep / Gold) |
+| stored procedure | `silver.load_silver` (one TRY/CATCH transaction per table), section 7 |
+| rule catalog | sections 3 and 4, `silver.dim_condition.rule_text`, `silver.gastat_sheet_map` |
+| validation SQL | `sql/quality/02_silver_reconciliation.sql`, section 6 |
+| success-run evidence | section 9 (`audit.load_log`) |
+| failure / rollback evidence | `sql/quality/04_rollback_demo.sql`, section 7 |
+| NULL profile | section 10 |
 
 ## 1. Purpose
 
@@ -70,7 +81,7 @@ Dew point is valid on 911 590 reports that also have a temperature; 0.000 % have
 | region_service_2025 | — | 0 |
 | weather_obs | unparsable DATE | 0 |
 
-## 6. Reconciliation (`sql/quality/02_silver_reconciliation.sql`) — 35 checks, all PASS
+## 6. Reconciliation (`sql/quality/02_silver_reconciliation.sql`) — 35 checks, all PASS (+ 1 rollback check)
 
 Every Bronze row is accounted for; each part is counted on its own and the check passes only when they add up exactly.
 
@@ -102,3 +113,39 @@ by zero, and checks that the 65 rows are still there.
 - One airport station represents each region (the region's main station).
 - Cause categories of disengagements are keyword rules on free text (heuristic; used for EDA, not for the indices).
 - Missing quality-flagged values are NULL, never imputed.
+
+## 9. Success-run evidence (`audit.load_log`, run of 28 Nov 2026)
+
+| Silver table | From | Rows | Seconds | Status |
+|---|---|---:|---:|---|
+| `weather_obs` | `bronze.noaa_hourly` | 920 127 | 19.7 | SUCCESS |
+| `accidents_region_year` | `bronze.gastat_cells` | 65 | 0.2 | SUCCESS |
+| `roads_region_year` | `bronze.gastat_cells` | 52 | 0.1 | SUCCESS |
+| `population_region_year` | `bronze.gastat_population` + `gastat_cells` | 208 | 0.1 | SUCCESS |
+| `traffic_region_month` | `bronze.gastat_cells` | 780 | 0.3 | SUCCESS |
+| `region_service_2025` | `bronze.gastat_cells` | 13 | 0.1 | SUCCESS |
+| `dmv_disengagement` | `bronze.dmv_disengagements` | 49 066 | 7.7 | SUCCESS |
+| `dmv_mileage_monthly` | `bronze.dmv_mileage` | 113 900 | 1.3 | SUCCESS |
+| `nhtsa_crash` | `bronze.nhtsa_sgo_ads` | 3 244 | 2.2 | SUCCESS |
+
+## 10. NULL profile (`metadata.column_profile`)
+
+Silver never imputes: a value that is missing in the source, or not published for a year, stays NULL. 27 of 160
+columns have NULLs (19.95 % of cells, almost all in the optional weather groups).
+
+| Column(s) | NULL % | Why |
+|---|---:|---|
+| `weather_obs.au_precip`, `au_obscuration`, `au_other` / `aw_code` / `mw_code` | 97.77 / 97.59 / 93.70 | present-weather groups exist only when a phenomenon is reported (same as Bronze); the flags read them as "nothing reported" |
+| `weather_obs.precip_1h_mm` | 82.16 | no 1-hour precipitation group in the report |
+| `weather_obs.dew_c` / `dew_spread_c` / `temp_c` / `wind_ms` / `vis_m` | 0.86 / 0.93 / 0.09 / 0.08 / 0.03 | missing marker (9999) or quality code 2/3/6/7 → NULL |
+| `accidents_region_year.serious_within_cities`, `serious_outside_cities` | 60.00 (39 of 65) | split published only for 2024–2025 |
+| `traffic_region_month.total_vehicles`, `count_points` | 40.00 (312 of 780) | 2021–2022 are published directly as an average per count point (no total) |
+| `population_region_year.population_saudi`, `population_non_saudi` | 18.75 (39 of 208) | 2023–2025 are GASTAT's rate-implied totals (no nationality split) |
+| `nhtsa_crash.speed_limit_mph`, `lighting_raw` / `is_night` | 54.07, 53.51 / 8.01 | empty in the report; `is_night` falls back to the sun position, NULL only without time or place |
+| `nhtsa_crash.model`, `us_state`, `city`, `incident_time` | 0.03 – 0.12 | 1 – 4 incomplete reports |
+| `dim_station.region_code` / `us_state` | 4 / 13 rows | a station is either Saudi (region) or US (state) |
+| `dim_condition.priority` | 4 of 9 | only the five hour buckets have a priority |
+
+All other Silver tables (`dmv_disengagement`, `dmv_mileage_monthly`, `roads_region_year`, `region_service_2025`,
+`dim_region`, `region_alias`, the sheet maps, `reject_log`) have no NULL. Query: `SELECT * FROM metadata.column_profile
+WHERE layer = 'silver' AND null_count > 0;`

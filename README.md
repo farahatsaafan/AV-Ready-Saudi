@@ -10,7 +10,9 @@
 > table with no constant column. Full design: **[docs/05_relations_and_lineage.md](docs/05_relations_and_lineage.md)** ·
 > [ERD + proposed system](docs/07_erd.md) · layer reports: [Bronze](docs/reports/01_bronze_report.md),
 > [Silver](docs/reports/02_silver_report.md), [Gold](docs/reports/03_gold_report.md),
-> [EDA, models and evaluation](docs/reports/04_eda_and_models.md) · [data dictionary](docs/02_data_dictionary.md) ·
+> [EDA, models and evaluation](docs/reports/04_eda_and_models.md),
+> [Gold feature description + column lineage](docs/reports/05_gold_feature_description.md),
+> [SQL EDA findings](docs/reports/06_sql_eda_findings.md) · [data dictionary](docs/02_data_dictionary.md) ·
 > [review note for Dr. Omar](docs/06_review_note_dr_omar.md).
 
 ## 1. Question
@@ -48,6 +50,8 @@ Data/raw ──python/00_land_raw.py──► Data/landing/*.tsv   (format only,
         ──BULK INSERT──► bronze.*   6 raw tables, text + provenance + batch id
         ──silver.load_silver──► silver.*   typed, cleaned, deduplicated, reject_log, reference tables
         ──gold.load_gold──► prep.* (work tables) ──► gold.av_readiness_region_month   (ONE table)
+        ──sql/06_semantic.sql──► semantic.*   4 metric views, read Gold only
+metadata.*  catalog + lineage of every Gold column, table lineage, NULL profile of every column (sql/05_metadata.sql)
 ```
 
 | Layer | Objects |
@@ -55,7 +59,9 @@ Data/raw ──python/00_land_raw.py──► Data/landing/*.tsv   (format only,
 | Bronze | `noaa_hourly`, `gastat_cells`, `dmv_disengagements`, `dmv_mileage`, `nhtsa_sgo_ads`, `gastat_population` |
 | Silver | `weather_obs`, `accidents_region_year`, `roads_region_year`, `population_region_year`, `traffic_region_month`, `region_service_2025`, `dmv_disengagement`, `dmv_mileage_monthly`, `nhtsa_crash`, `reject_log`; reference: `dim_region`, `dim_station`, `dim_condition`, `region_alias`, `gastat_sheet_map`, `gastat_traffic_map`; function `fn_day_type` |
 | prep | `weather_station_hour`, `weather_station_day`, `saudi_region_month`, `av_relative_risk` |
-| Gold | `av_readiness_region_month` — 13 regions × 60 months = 780 rows, the only table in schema `gold` |
+| Gold | `av_readiness_region_month` — 13 regions × 60 months = 780 rows, the only table in schema `gold`; meaning + lineage of every column also stored on the table (`MS_Description`) |
+| semantic | `v_conditions_region_season`, `v_safety_region_year`, `v_safety_national_year`, `v_ml_region_month_features` — each metric defined once, proved against Gold / Silver |
+| metadata | `gold_columns` (feature description + column lineage), `lineage_tables` (every hop raw → semantic with join keys), `column_profile` (rows, NULLs, distinct, min, max of all 386 columns), `semantic_metrics`; views `v_gold_feature_description`, `v_gold_lineage`, `v_gold_null_profile`, `v_null_summary` |
 
 Relations (18 foreign keys, diagram in [docs/07_erd.md](docs/07_erd.md)): weather, traffic, roads, population and
 service ↔ accidents / Gold on `region_code` (+ `year` or `month_start`); weather ↔ AV events through `silver.dim_condition`
@@ -71,13 +77,15 @@ SA_PASSWORD='your-sa-password' bash run_pipeline_mac.sh   # creates .venv on the
 ```
 
 The script lands the raw files, copies `sql/` and `Data/landing/` into the container `sql2022`, runs
-`00_init → 01_bronze → 02_silver → 03_gold` with their load procedures, the four quality scripts and the EDA suite
+`00_init → 01_bronze → 02_silver → 03_gold` with their load procedures, `05_metadata` (catalog, lineage, column
+profile) and `06_semantic` (semantic views), the six quality scripts (93 checks) and the EDA suite
 (`sql/04_analysis.sql`), then: the independent pandas rebuild (`python/02_reference_gold.py`), the GLM cross-check of the
 AV evidence (`python/04_av_evidence_models.py`), the export of Gold to `Data/gold_export/` with a column-by-column
 comparison against the reference, and the readiness model (`python/05_readiness_model.py`, which writes
 `Data/model/`, `docs/figures/` and `docs/reports/04_eda_and_models.md`), and finally the results notebook
 (`notebooks/av_ready_saudi_results.ipynb`, run by `python/06_run_notebook.py`), which makes every figure and table of
-the paper's Results section in `docs/paper/` and checks that it reproduces the run. Python code runs on Python 3.9+.
+the paper's Results section in `docs/paper/` and checks that it reproduces the run, and step 9 writes the lineage diagram
+and reports 05-06 from the metadata. Python code runs on Python 3.9+.
 
 Windows (local SQL Server, e.g. SQLEXPRESS): `powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1`
 (add `-ServerInstance "localhost"` for a default instance). Step-by-step for the team, in Arabic:
@@ -97,17 +105,24 @@ python/03_data_dictionary.py       rebuilds the data dictionary from the DDL
 python/04_av_evidence_models.py    GLM cross-check of the AV relative risks, robustness, hold-out, forest plot
 python/05_readiness_model.py       readiness score, KMeans tiers, weather -> accidents test, sensitivity, report 04
 python/06_run_notebook.py          runs the results notebook (pipeline step 8)
+python/07_lineage_diagram.py       table-lineage diagram from metadata.lineage_tables (docs/figures/lineage_tables.png)
+python/08_metadata_docs.py         report 05 (Gold feature description + lineage) and report 06 (SQL EDA findings)
 notebooks/av_ready_saudi_results.ipynb  paper figures and tables, recomputed with the pipeline's own functions
 python/01_profile_raw_data.py      profiling helper
 sql/00_init.sql                    database, schemas, audit tables
 sql/01_bronze.sql                  Bronze tables + bronze.load_bronze
 sql/02_silver.sql                  Silver tables, reference data, fn_day_type + silver.load_silver
 sql/03_gold.sql                    prep tables, the Gold table + gold.load_gold (AV evidence in SQL)
-sql/04_analysis.sql                EDA suite on Gold (ROLLUP, CUBE, GROUPING SETS, window functions) with findings
-sql/quality/                       Bronze validation, Silver reconciliation, Gold checks + data shares, rollback demo
+sql/04_analysis.sql                EDA suite on Gold: 15 queries (ROLLUP, CUBE, GROUPING SETS, window functions,
+                                   PERCENTILE_CONT, Pearson r) with findings
+sql/05_metadata.sql                schema metadata: catalog + column lineage, table lineage, column (NULL) profile
+sql/06_semantic.sql                schema semantic: 4 metric views on Gold + metric catalog
+sql/quality/                       Bronze validation (11), Silver reconciliation + rollback demo (36), Gold checks +
+                                   data shares (20), metadata checks (11), semantic proofs (15): 93 checks
 docs/05_relations_and_lineage.md   relations, rules, lineage, data shares, limitations
 docs/07_erd.md                     ERD (Mermaid) + proposed-system diagram
-docs/reports/01-04                 Bronze, Silver, Gold reports; EDA, models and evaluation
+docs/reports/01-06                 Bronze, Silver, Gold reports; EDA, models and evaluation; Gold feature description;
+                                   SQL EDA findings
 docs/figures/                      forest plot, readiness heatmap, pillars, losses, clusters, sensitivity
 docs/paper/figures, docs/paper/tables  made by the notebook for the IEEE paper (PNG 300 dpi, CSV)
 docs/02_data_dictionary.md         every column of every table (also data_dictionary.csv)
