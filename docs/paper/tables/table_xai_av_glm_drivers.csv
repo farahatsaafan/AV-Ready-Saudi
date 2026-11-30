@@ -1,0 +1,11 @@
+model,group,mean_abs_log_contribution,factor
+"DMV disengagements, NB GLM crude",weather,0.139,1.149
+"DMV disengagements, NB GLM crude",exposure,0.361,1.434
+"DMV disengagements, NB GLM adjusted",weather,0.051,1.052
+"DMV disengagements, NB GLM adjusted",month,0.791,2.205
+"DMV disengagements, NB GLM adjusted",weekday,1.132,3.103
+"DMV disengagements, NB GLM adjusted",exposure,0.361,1.434
+"NHTSA crashes, Poisson GLM state x month",weather,0.171,1.186
+"NHTSA crashes, Poisson GLM state x month",artefact,1.637,5.142
+"NHTSA crashes, Poisson GLM state x month",stratum,0.775,2.17
+"NHTSA crashes, Poisson GLM state x month",exposure,1.945,6.991

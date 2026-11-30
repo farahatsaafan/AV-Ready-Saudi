@@ -1,0 +1,8 @@
+input,pillar,mean_abs_shap,share_pct,mean_abs_shap_surrogate
+share_dust,E,6.297,27.296,4.426
+deaths_100k,S,4.487,19.451,0.967
+serious_100k,S,4.487,19.451,4.404
+road_km,I,2.835,12.289,0.347
+divided,I,2.638,11.434,3.777
+response_out,I,1.998,8.662,0.452
+loss_rain,E,0.327,1.417,0.318

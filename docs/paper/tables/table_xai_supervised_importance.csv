@@ -1,0 +1,19 @@
+design,model,feature,label,mean_abs_shap,perm_dMAE_loyo,perm_dMAE_loyo_sd,perm_dMAE_loro,perm_dMAE_loro_sd,mae_loyo,mae_loro
+C1,Ridge,dust,dust share,0.03,0.004,0.004,0.001,0.003,0.335,0.421
+C1,Ridge,haze_dry,dry haze share,0.022,-0.003,0.006,-0.002,0.001,0.335,0.421
+C1,Ridge,rain,rain share,0.07,0.015,0.011,0.007,0.005,0.335,0.421
+C1,Ridge,hot40,hours >= 40 C share,0.012,-0.002,0.003,0.0,0.0,0.335,0.421
+C1,RandomForest,dust,dust share,0.024,0.004,0.004,-0.001,0.002,0.319,0.459
+C1,RandomForest,haze_dry,dry haze share,0.031,0.008,0.007,-0.0,0.001,0.319,0.459
+C1,RandomForest,rain,rain share,0.094,0.023,0.013,0.004,0.005,0.319,0.459
+C1,RandomForest,hot40,hours >= 40 C share,0.108,0.043,0.021,0.002,0.003,0.319,0.459
+C2,Ridge,dust,dust share,0.06,0.013,0.006,0.002,0.005,0.314,0.431
+C2,Ridge,haze_dry,dry haze share,0.076,0.011,0.011,-0.001,0.003,0.314,0.431
+C2,Ridge,rain,rain share,0.088,0.02,0.014,0.008,0.006,0.314,0.431
+C2,Ridge,hot40,hours >= 40 C share,0.059,0.007,0.009,-0.001,0.001,0.314,0.431
+C2,Ridge,divided,divided-road share,0.151,0.057,0.02,0.0,0.001,0.314,0.431
+C2,RandomForest,dust,dust share,0.011,0.002,0.002,0.0,0.001,0.277,0.501
+C2,RandomForest,haze_dry,dry haze share,0.018,0.004,0.005,-0.001,0.001,0.277,0.501
+C2,RandomForest,rain,rain share,0.076,0.021,0.013,0.001,0.003,0.277,0.501
+C2,RandomForest,hot40,hours >= 40 C share,0.032,0.024,0.008,0.003,0.002,0.277,0.501
+C2,RandomForest,divided,divided-road share,0.16,0.086,0.02,0.0,0.0,0.277,0.501

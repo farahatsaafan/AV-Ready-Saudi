@@ -37,6 +37,11 @@ if ! "$PY" -c "import openpyxl, pandas, numpy, statsmodels, scipy, sklearn, matp
   "$PY" -m pip install --quiet --upgrade pip
   "$PY" -m pip install --quiet openpyxl pandas numpy statsmodels scipy scikit-learn matplotlib
 fi
+# explainable AI (step 7b) - optional: if shap cannot be installed, the pipeline still runs and step 7b is skipped
+if ! "$PY" -c "import shap" 2>/dev/null; then
+  echo ">>> Installing shap into .venv (explainable AI)"
+  "$PY" -m pip install --quiet shap || echo "Could not install shap; step 7b will be skipped"
+fi
 # results notebook (step 8) - optional: if these cannot be installed, the pipeline still runs and step 8 is skipped
 if ! "$PY" -c "import nbformat, nbclient, ipykernel" 2>/dev/null; then
   echo ">>> Installing nbformat, nbclient, ipykernel into .venv (results notebook)"
@@ -128,6 +133,14 @@ echo
 echo ">>> 7. Readiness score, clustering, supervised test, sensitivity (reads the Gold export)"
 if [ -f python/05_readiness_model.py ]; then
   "$PY" python/05_readiness_model.py || echo "Readiness model failed (see above)"
+fi
+
+echo
+echo ">>> 7b. Explainable AI (SHAP) for every model: AV evidence, readiness score, clustering, supervised test"
+if "$PY" -c "import shap" 2>/dev/null; then
+  "$PY" python/09_explainability.py || echo "Explainability failed (see above)"
+else
+  echo "Skipped: shap not installed (pip install shap)"
 fi
 
 echo

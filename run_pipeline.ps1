@@ -9,6 +9,7 @@ AV-Ready-Saudi - full pipeline on Windows (local SQL Server instance)
   5. python\04_av_evidence_models.py  GLM cross-check of the AV relative risks + forest plot
   6. export Gold -> Data\gold_export\gold_av_readiness_region_month.csv, compare SQL Gold with the reference
   7. python\05_readiness_model.py  readiness score, clustering, supervised test, sensitivity, figures
+  7b. python\09_explainability.py explainable AI (SHAP) for every model, report 07
   8. python\06_run_notebook.py     runs notebooks\av_ready_saudi_results.ipynb: paper figures + tables
 Usage (from the project folder, PowerShell 5.1 or 7):
   powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1
@@ -57,6 +58,13 @@ if ($LASTEXITCODE -ne 0) {
     & $py -m pip install --quiet --upgrade pip
     & $py -m pip install --quiet openpyxl pandas numpy statsmodels scipy scikit-learn matplotlib
     if ($LASTEXITCODE -ne 0) { throw "Failed: pip install" }
+}
+# explainable AI (step 7b) - optional
+& $py -c "import shap" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ">>> Installing shap into .venv (explainable AI)" -ForegroundColor Yellow
+    & $py -m pip install --quiet shap
+    if ($LASTEXITCODE -ne 0) { Write-Host "Could not install shap; step 7b will be skipped" -ForegroundColor Red }
 }
 # results notebook (step 8) - optional: if these cannot be installed, the pipeline still runs and step 8 is skipped
 & $py -c "import nbformat, nbclient, ipykernel" 2>$null
@@ -135,6 +143,12 @@ if (Test-Path (Join-Path $PSScriptRoot "python\05_readiness_model.py")) {
     & $py (Join-Path $PSScriptRoot "python\05_readiness_model.py")
     if ($LASTEXITCODE -ne 0) { Write-Host "Readiness model failed" -ForegroundColor Red }
 }
+& $py -c "import shap" 2>$null
+if ($LASTEXITCODE -eq 0) {
+    Write-Host ">>> 09_explainability.py (explainable AI)" -ForegroundColor Yellow
+    & $py (Join-Path $PSScriptRoot "python\09_explainability.py")
+    if ($LASTEXITCODE -ne 0) { Write-Host "Explainability failed" -ForegroundColor Red }
+} else { Write-Host "Skipped explainability: shap not installed" -ForegroundColor Red }
 
 & $py -c "import nbformat, nbclient, ipykernel" 2>$null
 $nbOk = ($LASTEXITCODE -eq 0)
