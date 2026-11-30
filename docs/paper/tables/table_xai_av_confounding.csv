@@ -1,0 +1,6 @@
+event_source,condition_code,events,rr_crude,rr_adjusted,ci_low,ci_high,used_in_index,confounding_share_pct
+nhtsa_crash,obscured_unspecified,2,0.023,0.024,0.006,0.098,0,0.888
+nhtsa_crash,rain,70,1.4,1.515,1.145,2.005,1,-23.596
+dmv_disengagement,fog_moist,12093,1.21,0.973,0.907,1.044,0,114.347
+dmv_disengagement,haze_dry,5954,1.651,1.126,1.03,1.23,0,76.357
+dmv_disengagement,rain,4916,0.777,1.044,0.945,1.153,0,116.985

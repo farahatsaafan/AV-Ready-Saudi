@@ -12,7 +12,8 @@
 > [Silver](docs/reports/02_silver_report.md), [Gold](docs/reports/03_gold_report.md),
 > [EDA, models and evaluation](docs/reports/04_eda_and_models.md),
 > [Gold feature description + column lineage](docs/reports/05_gold_feature_description.md),
-> [SQL EDA findings](docs/reports/06_sql_eda_findings.md) · [data dictionary](docs/02_data_dictionary.md) ·
+> [SQL EDA findings](docs/reports/06_sql_eda_findings.md),
+> [explainable AI: where every result comes from](docs/reports/07_explainability.md) · [data dictionary](docs/02_data_dictionary.md) ·
 > [review note for Dr. Omar](docs/06_review_note_dr_omar.md).
 
 ## 1. Question
@@ -107,6 +108,7 @@ python/05_readiness_model.py       readiness score, KMeans tiers, weather -> acc
 python/06_run_notebook.py          runs the results notebook (pipeline step 8)
 python/07_lineage_diagram.py       table-lineage diagram from metadata.lineage_tables (docs/figures/lineage_tables.png)
 python/08_metadata_docs.py         report 05 (Gold feature description + lineage) and report 06 (SQL EDA findings)
+python/09_explainability.py        explainable AI (SHAP) for every model, figures in docs/figures/xai/, report 07
 notebooks/av_ready_saudi_results.ipynb  paper figures and tables, recomputed with the pipeline's own functions
 python/01_profile_raw_data.py      profiling helper
 sql/00_init.sql                    database, schemas, audit tables
@@ -145,5 +147,8 @@ run_pipeline_mac.sh / run_pipeline.ps1
   Spring is the weakest season in 10 of 13 regions (dust). Over 66 weight choices the ranking keeps a median Kendall tau
   of 0.68; Al-Jouf, Hail and Jazan keep their tier in ≥ 97 % of them. Details, clusters and figures:
   [report 04](docs/reports/04_eda_and_models.md).
+- **Explainable AI:** every model is explained with SHAP and checked by a second method
+  ([report 07](docs/reports/07_explainability.md)). Example: Northern Borders 68.8 = average 59.7 + divided roads +4.0
+  + deaths +2.8 + dust +2.1 + ambulance +1.8 + road km +1.5 − serious accidents 2.8 − rain 0.3.
 - **Weather → accidents** at region-year level is a null result with this data (year-adjusted rank correlations
   p ≥ 0.48; no model generalises to an unseen region).

@@ -1,9 +1,10 @@
-# Review note for Dr. Omar Elzaki — AV-Ready-Saudi (Ali Ezzat, 28 Nov 2026)
+# Review note for Dr. Omar Elzaki — AV-Ready-Saudi (Ali Ezzat, 29 Nov 2026; updated 30 Nov 2026)
 
 Purpose: show what changed since the review of 24 Nov, why, and what the Gold table and the models now say.
 Everything is still **100 % real data** (0 % generated, imputed or projected), and there is still **exactly one Gold
 table** that all analysis and models are built on. Full design: [05_relations_and_lineage.md](05_relations_and_lineage.md);
-diagrams: [07_erd.md](07_erd.md); results: [reports/04_eda_and_models.md](reports/04_eda_and_models.md).
+diagrams: [07_erd.md](07_erd.md); results: [reports/04_eda_and_models.md](reports/04_eda_and_models.md);
+explainable AI: [reports/07_explainability.md](reports/07_explainability.md).
 
 ## 1. What changed since 24 Nov, and why
 
@@ -67,14 +68,36 @@ env_readiness_cons = the same, with Saudi dry haze also weight 0
   uses the AV evidence, the region's safety record and its infrastructure, and not a weather → accident model.
 - **Readiness score, clusters and sensitivity:** [reports/04_eda_and_models.md](reports/04_eda_and_models.md).
 
-## 5. Checks (run of 28 Nov 2026)
+## 5. Explainable AI (XAI): where every result comes from (added 30 Nov, after the review of 29 Nov)
+
+You asked that anyone shown the project can see where each result comes from. Every model in the project is now
+explained with SHAP (`python/09_explainability.py`, pipeline step 7b), and every explanation is checked by a second,
+independent method. Full report: [reports/07_explainability.md](reports/07_explainability.md); paper figures and tables:
+section 8 of the results notebook.
+
+| Model | What it produces | XAI method | Independent check |
+|---|---|---|---|
+| AV evidence (Mantel–Haenszel, Poisson / NB GLMs) | weather risk ratios, rain weight in Gold | crude vs adjusted decomposition; linear SHAP by term | out-of-time permutation of the hold-out model |
+| Readiness score | score per region and season | exact Shapley values (`shap.ExactExplainer`) on its 7 raw inputs | additivity, closed-form Shapley, black-box RandomForest surrogate |
+| KMeans clustering | High … Low tiers | permutation importance on KMeans itself | RandomForest surrogate + `TreeExplainer`; decision-tree rules |
+| Ridge / RandomForest (weather → accidents) | the null result | `LinearExplainer`, `TreeExplainer` | out-of-fold permutation importance (both CVs) |
+
+**Your question — why does Northern Borders get 68.8?** Average region-season 59.7, + divided roads 4.0, + low death
+rate 2.8, + little dust 2.1, + ambulance time 1.8, + road km 1.5, − serious-accident rate 2.8, − rain 0.3 = 68.8
+(exact to 1e-13). Over all regions, dust drives the score most (27 % of the total SHAP), then the accident and death
+rates (19 % each); rain hardly matters (1 %). The explanations also show that the DMV disengagements are driven by
+weekday and month, not weather, and that the weather → accident models only recognise the region (no input helps for an
+unseen region).
+
+## 6. Checks (run of 30 Nov 2026)
 
 93 quality checks, all PASS (Bronze 11 · Silver 35 · rollback 1 · Gold 20 · Metadata 11 · Semantic 15). The SQL Gold equals
-the independent pandas rebuild on all 780 rows and 66 columns (64 value columns compared column-by-column); the regression
-cross-check agrees with the SQL relative risks; all four semantic views reconcile with Gold and Silver; national accident
-totals equal GASTAT's published totals; traffic totals equal GASTAT's national row. Defence queries are in `sql/demo/defence_demo.sql`.
+the independent pandas rebuild on all 780 rows and 66 columns (64 value columns compared column-by-column); the XAI checks
+pass (SHAP adds up to every score; the notebook recomputes them and matches the run); the regression cross-check agrees
+with the SQL relative risks; all four semantic views reconcile with Gold and Silver; national accident totals equal
+GASTAT's published totals; traffic totals equal GASTAT's national row. Defence queries are in `sql/demo/defence_demo.sql`.
 
-## 6. Limitations we will state in the paper
+## 7. Limitations we will state in the paper
 
 Dust has no US AV evidence (treated as uncovered, not as measured risk); Saudi dry haze is mineral dust, California's is
 mostly smoke (hence the conservative variant); DMV reports have no location and NHTSA has month-level dates; crash

@@ -7,6 +7,8 @@ scipy>=1.10
 statsmodels>=0.14
 scikit-learn>=1.4
 matplotlib>=3.8
+# explainable AI (step 7b, python/09_explainability.py)
+shap>=0.44
 # results notebook (step 8; ipykernel also lets VS Code / Jupyter open it with the .venv kernel)
 nbformat>=5.9
 nbclient>=0.9

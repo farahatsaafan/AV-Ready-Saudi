@@ -1,0 +1,8 @@
+feature,label,kmeans_perm_change_share,kmeans_perm_change_sd,surrogate_mean_abs_shap
+share_hot40,hours >= 40 C,0.181,0.035,0.102
+share_dust,dust,0.162,0.033,0.097
+share_fog_moist,fog / mist,0.122,0.03,0.101
+share_rain,rain,0.09,0.03,0.119
+S,safety pillar S,0.088,0.03,0.055
+I,infrastructure pillar I,0.03,0.015,0.066
+share_haze_dry,dry haze,0.006,0.011,0.034
