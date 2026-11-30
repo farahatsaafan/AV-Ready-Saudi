@@ -52,32 +52,44 @@ if (-not (Test-Path $py)) {
     & $sysPy -m venv .venv
     if ($LASTEXITCODE -ne 0) { throw "Failed: python -m venv .venv" }
 }
-& $py -c "import openpyxl, pandas, numpy, statsmodels, scipy, sklearn, matplotlib" 2>$null
+& $py -c "import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in ('openpyxl','pandas','numpy','statsmodels','scipy','sklearn','matplotlib')) else 1)"
 if ($LASTEXITCODE -ne 0) {
     Write-Host ">>> Installing openpyxl, pandas, numpy, statsmodels, scipy, scikit-learn, matplotlib into .venv" -ForegroundColor Yellow
+    $ErrorActionPreference = "Continue"
     & $py -m pip install --quiet --upgrade pip
     & $py -m pip install --quiet openpyxl pandas numpy statsmodels scipy scikit-learn matplotlib
-    if ($LASTEXITCODE -ne 0) { throw "Failed: pip install" }
+    $pipExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($pipExit -ne 0) { throw "Failed: pip install" }
 }
 # explainable AI (step 7b) - optional
-& $py -c "import shap" 2>$null
+& $py -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('shap') else 1)"
 if ($LASTEXITCODE -ne 0) {
     Write-Host ">>> Installing shap into .venv (explainable AI)" -ForegroundColor Yellow
+    $ErrorActionPreference = "Continue"
     & $py -m pip install --quiet shap
-    if ($LASTEXITCODE -ne 0) { Write-Host "Could not install shap; step 7b will be skipped" -ForegroundColor Red }
+    $shapPipExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($shapPipExit -ne 0) { Write-Host "Could not install shap; step 7b will be skipped" -ForegroundColor Red }
 }
 # results notebook (step 8) - optional: if these cannot be installed, the pipeline still runs and step 8 is skipped
-& $py -c "import nbformat, nbclient, ipykernel" 2>$null
+& $py -c "import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in ('nbformat','nbclient','ipykernel')) else 1)"
 if ($LASTEXITCODE -ne 0) {
     Write-Host ">>> Installing nbformat, nbclient, ipykernel into .venv (results notebook)" -ForegroundColor Yellow
+    $ErrorActionPreference = "Continue"
     & $py -m pip install --quiet nbformat nbclient ipykernel
-    if ($LASTEXITCODE -ne 0) { Write-Host "Could not install the notebook packages; step 8 will be skipped" -ForegroundColor Red }
+    $nbPipExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($nbPipExit -ne 0) { Write-Host "Could not install the notebook packages; step 8 will be skipped" -ForegroundColor Red }
 }
 
 function Run-Py([string]$Script) {
     Write-Host ">>> $Script" -ForegroundColor Yellow
+    $ErrorActionPreference = "Continue"
     & $py (Join-Path $PSScriptRoot "python\$Script")
-    if ($LASTEXITCODE -ne 0) { throw "Failed: $Script" }
+    $pyExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($pyExit -ne 0) { throw "Failed: $Script" }
 }
 function Run-Sql([string]$File) {
     Write-Host ">>> $File" -ForegroundColor Yellow
@@ -110,13 +122,19 @@ Run-Sql "quality\06_semantic_checks.sql"
 Run-Sql "04_analysis.sql"
 
 Write-Host ">>> 02_reference_gold.py (independent pandas build)" -ForegroundColor Yellow
+$ErrorActionPreference = "Continue"
 & $py (Join-Path $PSScriptRoot "python\02_reference_gold.py") *> (Join-Path $PSScriptRoot "Data\reference_run.log")
-if ($LASTEXITCODE -eq 0) { Write-Host "Reference written to Data\reference\ (log: Data\reference_run.log)" }
+$refExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($refExit -eq 0) { Write-Host "Reference written to Data\reference\ (log: Data\reference_run.log)" }
 else { Write-Host "Reference build failed - see Data\reference_run.log (the SQL pipeline itself finished)" -ForegroundColor Red }
 
 Write-Host ">>> 04_av_evidence_models.py (GLM cross-check)" -ForegroundColor Yellow
+$ErrorActionPreference = "Continue"
 & $py (Join-Path $PSScriptRoot "python\04_av_evidence_models.py")
-if ($LASTEXITCODE -ne 0) { Write-Host "AV evidence cross-check reported a FAIL" -ForegroundColor Red }
+$glmExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($glmExit -ne 0) { Write-Host "AV evidence cross-check reported a FAIL" -ForegroundColor Red }
 
 Write-Host ">>> Export Gold and compare with the reference" -ForegroundColor Yellow
 $exportDir = Join-Path $PSScriptRoot "Data\gold_export"
@@ -135,31 +153,45 @@ $profRows = & $sqlcmd -S $ServerInstance -E -C -b -f 65001 -d av_ready_saudi_dw 
 $profLines = @("layer`ttable_name`tcolumn_id`tcolumn_name`tdata_type`trow_count`tnull_count`tnull_pct`tblank_count`tdistinct_count`tmin_value`tmax_value") + ($profRows | Where-Object { $_ -ne "" })
 [System.IO.File]::WriteAllLines((Join-Path $exportDir "column_profile.tsv"), $profLines, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "Gold exported: $goldCsv"
+$ErrorActionPreference = "Continue"
 & $py (Join-Path $PSScriptRoot "python\02_reference_gold.py") --compare
-if ($LASTEXITCODE -ne 0) { Write-Host "SQL Gold differs from the reference" -ForegroundColor Red }
+$cmpExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($cmpExit -ne 0) { Write-Host "SQL Gold differs from the reference" -ForegroundColor Red }
 
 if (Test-Path (Join-Path $PSScriptRoot "python\05_readiness_model.py")) {
     Write-Host ">>> 05_readiness_model.py" -ForegroundColor Yellow
+    $ErrorActionPreference = "Continue"
     & $py (Join-Path $PSScriptRoot "python\05_readiness_model.py")
-    if ($LASTEXITCODE -ne 0) { Write-Host "Readiness model failed" -ForegroundColor Red }
+    $mdlExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($mdlExit -ne 0) { Write-Host "Readiness model failed" -ForegroundColor Red }
 }
-& $py -c "import shap" 2>$null
+& $py -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('shap') else 1)"
 if ($LASTEXITCODE -eq 0) {
     Write-Host ">>> 09_explainability.py (explainable AI)" -ForegroundColor Yellow
+    $ErrorActionPreference = "Continue"
     & $py (Join-Path $PSScriptRoot "python\09_explainability.py")
-    if ($LASTEXITCODE -ne 0) { Write-Host "Explainability failed" -ForegroundColor Red }
+    $xaiExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($xaiExit -ne 0) { Write-Host "Explainability failed" -ForegroundColor Red }
 } else { Write-Host "Skipped explainability: shap not installed" -ForegroundColor Red }
 
-& $py -c "import nbformat, nbclient, ipykernel" 2>$null
+& $py -c "import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in ('nbformat','nbclient','ipykernel')) else 1)"
 $nbOk = ($LASTEXITCODE -eq 0)
 if ($nbOk -and (Test-Path (Join-Path $PSScriptRoot "notebooks\av_ready_saudi_results.ipynb"))) {
     Write-Host ">>> 06_run_notebook.py (paper figures and tables)" -ForegroundColor Yellow
+    $ErrorActionPreference = "Continue"
     & $py (Join-Path $PSScriptRoot "python\06_run_notebook.py")
-    if ($LASTEXITCODE -ne 0) { Write-Host "Results notebook failed" -ForegroundColor Red }
+    $nbExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($nbExit -ne 0) { Write-Host "Results notebook failed" -ForegroundColor Red }
 }
 
 Write-Host ">>> 07_lineage_diagram.py + 08_metadata_docs.py (lineage diagram, feature description, EDA findings)" -ForegroundColor Yellow
+$ErrorActionPreference = "Continue"
 & $py (Join-Path $PSScriptRoot "python\07_lineage_diagram.py")
 & $py (Join-Path $PSScriptRoot "python\08_metadata_docs.py")
+$ErrorActionPreference = "Stop"
 
 Write-Host "Done. Gold table: gold.av_readiness_region_month (export: Data\gold_export\)" -ForegroundColor Green
