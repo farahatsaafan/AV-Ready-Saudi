@@ -1,4 +1,4 @@
-# Review note for Dr. Omar Elzaki — AV-Ready-Saudi (Ali Ezzat, 29 Nov 2026; updated 30 Nov 2026)
+# Review note for Dr. Omar Elzaki — AV-Ready-Saudi (Ali Ezzat, 29 Nov 2026; updated 30 Nov and 5 Dec 2026)
 
 Purpose: show what changed since the review of 24 Nov, why, and what the Gold table and the models now say.
 Everything is still **100 % real data** (0 % generated, imputed or projected), and there is still **exactly one Gold
@@ -89,7 +89,21 @@ rates (19 % each); rain hardly matters (1 %). The explanations also show that th
 weekday and month, not weather, and that the weather → accident models only recognise the region (no input helps for an
 unseen region).
 
-## 6. Checks (run of 30 Nov 2026)
+**Added 5 Dec: how much of the data is Saudi?** (section 0b of the XAI report, `explain_provenance()` in
+`python/09_explainability.py`)
+
+| Measure | Value |
+|---|---|
+| Real vs generated | **100 % real**, 0 generated records |
+| Saudi share of all records | **64.2 %** (697,203 of 1,086,572; the rest is US weather and US AV records) |
+| Saudi share, every data family counted once | **82.2 %** (accidents, traffic, roads, population, services 100 % Saudi; weather 75.6 %; AV 0 %, no AVs in Saudi) |
+| Gold table | 780 of 780 rows are Saudi region-months; 6 of 66 columns carry US AV evidence |
+| Readiness score (from the exact SHAP values) | **98.6 %** of what moves the score comes from Saudi measurements; the only US number, the rain risk ratio, accounts for 1.4 % |
+
+Non-Saudi data is used only where Saudi Arabia has none: AV failures and crashes, and the US weather they are compared
+with hour by hour. The record count is dominated by hourly weather reports, which is why three measures are given.
+
+## 6. Checks (run of 5 Dec 2026, Python 3.13.18 on a MacBook Air M5, SQL Server 2022 in Docker; versions in [ENVIRONMENT.md](ENVIRONMENT.md))
 
 93 quality checks, all PASS (Bronze 11 · Silver 35 · rollback 1 · Gold 20 · Metadata 11 · Semantic 15). The SQL Gold equals
 the independent pandas rebuild on all 780 rows and 66 columns (64 value columns compared column-by-column); the XAI checks

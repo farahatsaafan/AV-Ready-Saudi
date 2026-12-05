@@ -279,5 +279,5 @@ Every other column must never be NULL. `sql/quality/05_metadata_checks.sql` prov
 | `src_accidents` | 0 (0.00 %) | 4 | GASTAT_Land_Transport_Statistics_2022_ta | GASTAT_Road_Transport_Statistics_2025_ta |
 | `src_traffic` | 0 (0.00 %) | 4 | GASTAT_Land_Transport_Statistics_2022_ta | GASTAT_Road_Transport_Statistics_2025_ta |
 | `src_av` | 0 (0.00 %) | 1 | prep.av_relative_risk v2: NHTSA state-mo | prep.av_relative_risk v2: NHTSA state-mo |
-| `gold_batch_id` | 0 (0.00 %) | 1 | 1060DCC4-E779-4D4A-B14C-7EE1347BC483 | 1060DCC4-E779-4D4A-B14C-7EE1347BC483 |
-| `gold_loaded_at` | 0 (0.00 %) | 1 | 2026-11-30 10:53:19.5050261 | 2026-11-30 10:53:19.5050261 |
+| `gold_batch_id` | 0 (0.00 %) | 1 | 9A5C5946-3727-4B16-9C98-3D1C9BD0279F | 9A5C5946-3727-4B16-9C98-3D1C9BD0279F |
+| `gold_loaded_at` | 0 (0.00 %) | 1 | 2026-12-05 17:47:36.4577985 | 2026-12-05 17:47:36.4577985 |

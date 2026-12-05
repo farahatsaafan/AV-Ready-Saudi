@@ -149,7 +149,7 @@ def sql_round(x, nd: int = 0):
 
 
 def solar_elevation(lat, lon, utc: pd.Series) -> np.ndarray:
-    doy = utc.dt.dayofyear.to_numpy()
+    doy = utc.dt.day_of_year.to_numpy()
     hr = utc.dt.hour.to_numpy()
     mins = hr * 60.0 + utc.dt.minute.to_numpy()
     g = 2 * math.pi / 365.0 * (doy - 1 + (hr - 12) / 24.0)

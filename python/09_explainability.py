@@ -5,6 +5,10 @@ Question answered for every number the project reports: "where does this result 
 Every model that the pipeline fits or computes is explained here, each with SHAP (the shap library) and with a second,
 independent method, so that the explanation itself is checked:
 
+  G0 Data provenance (trust in the inputs, before the models): share of Saudi vs non-Saudi records behind the results
+       (all records, and every data family counted once), real vs generated (0 generated), which Gold columns carry US
+       AV evidence, and - from the exact SHAP values of G2 - the share of the readiness score moved by US evidence.
+
   G1 AV evidence (python/04_av_evidence_models.py; Mantel-Haenszel and GLMs, source of the rain weight 1/RR):
        - crude vs adjusted ratio: share of each crude log-ratio that was confounding, not weather
        - linear SHAP of the NB / Poisson GLMs on the log scale, grouped by term (weather, month, weekday,
@@ -80,6 +84,81 @@ def _save(fig, name: str) -> None:
     fig.savefig(p, bbox_inches="tight", dpi=150)
     plt.close(fig)
     FIGS.append(p)
+
+
+# ============================================================================= G0 data provenance
+# Dr. Omar's trust question: of the data the results stand on, how much is Saudi and how much is not?
+# Counted from Data/reference/data_shares.csv (written by python/02_reference_gold.py, step 4 of the pipeline, from the
+# same landing files as the SQL warehouse) and from the Gold column groups. Every record is real: 0 generated.
+SHARES = ROOT / "Data" / "reference" / "data_shares.csv"
+GOLD_DESC = ROOT / "docs" / "gold_feature_description.csv"
+US_GOLD_GROUP = "av_evidence"            # Gold columns built from the US AV evidence (NHTSA / DMV relative risks)
+
+
+def _family(label: str) -> str:
+    return label.split(" - ")[0].strip()
+
+
+def explain_provenance(R: dict) -> dict | str:
+    if not SHARES.exists():
+        return f"{SHARES.relative_to(ROOT)} not found: run python/02_reference_gold.py first (step 4 of the pipeline)"
+    s = pd.read_csv(SHARES, index_col=0)
+    s = s.rename_axis("source").reset_index()
+    s["origin"] = np.where(s["source"].str.contains(r"\bUS\b|AV - ", regex=True), "non-Saudi (US)", "Saudi")
+    s["family"] = s["source"].map(_family)
+    s["records"] = s["records"].astype(int)
+    tot = int(s["records"].sum())
+    by_origin = s.groupby("origin")["records"].sum()
+    fam = s.groupby("family")["records"].sum()
+    fam_sa = s[s["origin"] == "Saudi"].groupby("family")["records"].sum()
+    fam_tab = pd.DataFrame({"records": fam, "saudi_records": fam_sa}).fillna(0).astype(int)
+    fam_tab["saudi_pct_of_family"] = 100 * fam_tab["saudi_records"] / fam_tab["records"]
+    fam_tab["share_of_all_pct"] = 100 * fam_tab["records"] / tot
+    # families as equal units (a third each idea): Saudi share when every family counts once, whatever its size
+    fam_equal_saudi = float(fam_tab["saudi_pct_of_family"].mean())
+
+    # where the US data enters the results: Gold columns and the readiness score
+    gold = dict(rows=None, cols=None, us_cols=[])
+    if GOLD_DESC.exists():
+        gd = pd.read_csv(GOLD_DESC)
+        gold["cols"] = int(len(gd))
+        gold["us_cols"] = gd.loc[(gd["column_group"] == US_GOLD_GROUP) | (gd["column_name"] == "src_av"), "column_name"].tolist()
+    g = R["glob"].set_index("feature")
+    us_input = "loss_rain"                        # rain share x (1 - 1/RR_rain): RR_rain is the only US number in the score
+    score_us_pct = float(g.loc[us_input, "share_of_total_pct"])
+    out = dict(table=s[["source", "family", "origin", "records"]].assign(share_pct=100 * s["records"] / tot),
+               families=fam_tab, total=tot, saudi=int(by_origin.get("Saudi", 0)),
+               us=int(by_origin.get("non-Saudi (US)", 0)), fam_equal_saudi=fam_equal_saudi,
+               gold=gold, score_us_pct=score_us_pct, generated=0)
+    out["saudi_pct"] = 100 * out["saudi"] / tot
+    out["table"].to_csv(MODEL / "xai_data_provenance.csv", index=False)
+    fam_tab.reset_index().rename(columns={"index": "family"}).to_csv(MODEL / "xai_data_provenance_family.csv", index=False)
+
+    fig, axs = plt.subplots(1, 2, figsize=(13, 4.2), gridspec_kw=dict(width_ratios=[1.3, 1]))
+    ft = fam_tab.sort_values("records")
+    pct = ft["saudi_pct_of_family"].to_numpy()
+    axs[0].barh(range(len(ft)), pct, color=BLUE, height=0.6, label="Saudi")
+    axs[0].barh(range(len(ft)), 100 - pct, left=pct, color=ORANGE, height=0.6, label="non-Saudi (US)")
+    for i, n in enumerate(ft["records"]):
+        axs[0].text(101, i, f"{int(n):,} records", va="center", fontsize=7.5, color=INK2)
+    axs[0].set_xlim(0, 125); axs[0].set_xticks([0, 25, 50, 75, 100])
+    axs[0].set_yticks(range(len(ft))); axs[0].set_yticklabels(ft.index, fontsize=8)
+    axs[0].set_xlabel("% of the family's records", fontsize=8, color=INK2)
+    axs[0].legend(fontsize=7.5, frameon=False, loc="upper center", bbox_to_anchor=(0.45, -0.18), ncol=2)
+    axs[0].set_title("Origin of the records, by data family", loc="left", fontsize=10, color=INK)
+    RM._style(axs[0])
+    labels = ["all records", "families counted equally", "readiness score\n(mean |SHAP|)"]
+    sa = [out["saudi_pct"], fam_equal_saudi, 100 - score_us_pct]
+    axs[1].barh(range(3), sa, color=BLUE, height=0.55)
+    axs[1].barh(range(3), [100 - v for v in sa], left=sa, color=ORANGE, height=0.55)
+    for i, v in enumerate(sa):
+        axs[1].text(v / 2, i, f"{v:.1f} % Saudi", ha="center", va="center", fontsize=8, color="white")
+    axs[1].set_yticks(range(3)); axs[1].set_yticklabels(labels, fontsize=8); axs[1].set_xlim(0, 100)
+    axs[1].set_xlabel("% Saudi (blue) vs non-Saudi (orange)", fontsize=8, color=INK2)
+    axs[1].set_title("Saudi share, three ways", loc="left", fontsize=10, color=INK); RM._style(axs[1])
+    fig.subplots_adjust(wspace=0.6)          # room for the right panel's labels
+    _save(fig, "xai_data_provenance.png")
+    return out
 
 
 # ============================================================================= G2 readiness score
@@ -597,7 +676,7 @@ def _fmt_val(c: str, v: float) -> str:
     return f"{v:.1f}"
 
 
-def write_report(src: str, av, R, C, S) -> None:
+def write_report(src: str, av, R, C, S, P) -> None:
     L = []
     A = L.append
     A("# Report 07 - Explainable AI (XAI): where every result comes from")
@@ -613,6 +692,8 @@ def write_report(src: str, av, R, C, S) -> None:
     A("")
     A("| # | model (script) | what it produces | XAI method | independent check |")
     A("|---|---|---|---|---|")
+    A("| 0 | data provenance (`02` counts, Gold column groups) | share of Saudi vs non-Saudi data | record counts by origin; "
+      "SHAP share of the US-evidence input in the score | the two shares are computed independently (records vs SHAP) |")
     A("| 1 | AV evidence: Mantel-Haenszel + Poisson / Negative-Binomial GLMs (`04`) | weather risk ratios, rain weight 1/RR in Gold "
       "| crude vs adjusted decomposition; linear SHAP grouped by term | out-of-time permutation of the hold-out model |")
     A("| 2 | Readiness score F1 (`05`) | score per region x season and per region | exact Shapley values (`shap.ExactExplainer`) "
@@ -624,6 +705,47 @@ def write_report(src: str, av, R, C, S) -> None:
     A("")
     A("SHAP values come from cooperative game theory (Shapley values): each input gets its fair share of the difference "
       "between this result and the average result, and the shares add up exactly to that difference.")
+    A("")
+
+    # ---------------- 0b provenance
+    A("## 0b. Where the data comes from: Saudi vs non-Saudi (provenance)")
+    if isinstance(P, dict):
+        A(f"Every record is **real** (published by NOAA, GASTAT, California DMV and NHTSA): **{P['generated']} generated "
+          f"records**, so the real-data share is 100 %. Accidents, traffic, roads, population and services are Saudi only; "
+          f"non-Saudi data is used only where Saudi has none: AV failures and crashes (no AVs operate in Saudi Arabia) and "
+          f"the US weather that those AV events are compared with.")
+        A("")
+        A(f"**Saudi share of all {P['total']:,} records: {P['saudi_pct']:.1f} %** ({P['saudi']:,} Saudi, {P['us']:,} "
+          f"non-Saudi). Weather reports are by far the largest family, so the share is also given with every family "
+          f"counted once: **{P['fam_equal_saudi']:.1f} % Saudi**.")
+        A("")
+        A("| family | records | Saudi records | % Saudi in the family | % of all records |")
+        A("|---|---:|---:|---:|---:|")
+        for fam_name, r in P["families"].sort_values("records", ascending=False).iterrows():
+            A(f"| {fam_name} | {int(r['records']):,} | {int(r['saudi_records']):,} | {r['saudi_pct_of_family']:.1f} % | "
+              f"{r['share_of_all_pct']:.1f} % |")
+        A("")
+        A("| source | origin | records | % of all |")
+        A("|---|---|---:|---:|")
+        for r in P["table"].itertuples():
+            A(f"| {r.source} | {r.origin} | {r.records:,} | {r.share_pct:.2f} % |")
+        A("")
+        gd = P["gold"]
+        if gd["cols"]:
+            A(f"**In the Gold table:** every row is a Saudi region-month (13 regions x 60 months). Of its {gd['cols']} "
+              f"columns, {len(gd['us_cols'])} carry US AV evidence (" + ", ".join(f"`{c}`" for c in gd["us_cols"]) +
+              "); the rest are Saudi measurements.")
+            A("")
+        A(f"**In the readiness score (from the SHAP values of section 2):** the only US number in the score is the rain "
+          f"risk ratio, which enters through the input `rain hours x (1 - 1/RR_rain)`. That input accounts for "
+          f"**{P['score_us_pct']:.1f} %** of the total mean |SHAP|, so **{100 - P['score_us_pct']:.1f} %** of what moves "
+          f"the readiness scores comes from inputs measured in Saudi Arabia.")
+        A("")
+        A("Figure: `xai_data_provenance.png` (table: `Data/model/xai_data_provenance.csv`).")
+        A("")
+        A("![Data provenance](../figures/xai/xai_data_provenance.png)")
+    else:
+        A(f"Not computed in this run: {P}")
     A("")
 
     # ---------------- 1 AV evidence
@@ -841,15 +963,22 @@ def main() -> int:
         av = f"{type(e).__name__}: {e}"
         print("AV evidence XAI not run:", av)
     R = explain_readiness(g)
+    P = explain_provenance(R)
+    if not isinstance(P, dict):
+        print("Data provenance not run:", P)
     C = explain_clustering(R["rsc"])
     S = explain_supervised(g)
-    write_report(src, av, R, C, S)
+    write_report(src, av, R, C, S, P)
     summ = dict(shap_version=shap.__version__, input=src, readiness=dict(
         base=R["base"], rebuild_err=R["rebuild_err"], additivity_err=R["additivity_err"], closed_form_err=R["closed_form_err"],
         pillar_err=R["pillar_err"], surrogate=R["surrogate"]),
         clustering=dict(same_labels=C["same_labels"], rf_fidelity=C["rf_fid"], tree_fid_in=C["tree_fid_in"],
                         tree_fid_loo=C["tree_fid_loo"]),
-        supervised_mae_check=S["mae_check"])
+        supervised_mae_check=S["mae_check"],
+        provenance=(dict(total_records=P["total"], saudi_records=P["saudi"], non_saudi_records=P["us"],
+                         saudi_pct=P["saudi_pct"], saudi_pct_families_equal=P["fam_equal_saudi"],
+                         generated_records=P["generated"], score_share_from_us_evidence_pct=P["score_us_pct"])
+                    if isinstance(P, dict) else P))
     (MODEL / "xai_summary.json").write_text(json.dumps(summ, indent=2, default=str))
     # the supervised MAEs are re-computed with fresh fits; RandomForest tie-breaking can differ slightly between
     # library builds, so they must agree with report 04 within 0.005 (the explanation-integrity checks are exact)

@@ -14,10 +14,12 @@
 | SQL Server | SQL Server 2022 في Docker (container اسمه `sql2022`) | SQL Server محلي (Express أو Developer) |
 | أداة الاستعلام | VS Code + mssql extension، أو DataGrip | SSMS أو VS Code |
 | sqlcmd | موجود جوه الـ container | SQL Server command-line tools (sqlcmd) |
-| Python | Python 3.9+ | Python 3.9+ (على الـ PATH) |
+| Python | Python 3.9+ (اتجرّب على 3.9 و 3.13) | Python 3.9+ (على الـ PATH) |
 | Git | ✓ | ✓ |
 
 الـ scripts بتعمل `.venv` وتنزّل `openpyxl` و`pandas` و`numpy` و`statsmodels` و`scipy` و`scikit-learn` و`matplotlib` لوحدها أول مرة.
+الإصدارات اللي آخر تشغيل كامل اشتغل بيها (الجهاز، Python، كل مكتبة، Docker، SQL Server) مكتوبة في
+[ENVIRONMENT.md](ENVIRONMENT.md)، والملف ده بيتكتب لوحده في آخر الـ pipeline (خطوة 10).
 
 ---
 

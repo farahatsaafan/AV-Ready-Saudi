@@ -12,6 +12,7 @@
 #   7. python/05_readiness_model.py  readiness score, clustering, supervised test, sensitivity, figures
 #   8. python/06_run_notebook.py     runs notebooks/av_ready_saudi_results.ipynb: paper figures + tables
 #   9. python/07_lineage_diagram.py + 08_metadata_docs.py   lineage diagram, Gold feature description, SQL EDA findings
+#  10. python/10_environment.py      docs/ENVIRONMENT.md: Mac, Python and package versions, Docker, SQL Server version
 #
 # Usage (from the project folder):
 #   SA_PASSWORD='your-sa-password' bash run_pipeline_mac.sh
@@ -155,6 +156,11 @@ echo
 echo ">>> 9. Documents from the metadata: lineage diagram, Gold feature description, SQL EDA findings"
 "$PY" python/07_lineage_diagram.py || echo "Lineage diagram failed (see above)"
 "$PY" python/08_metadata_docs.py || echo "Metadata documents failed (see above)"
+
+echo
+echo ">>> 10. Environment: computer, Python + package versions, Docker, SQL Server -> docs/ENVIRONMENT.md"
+SQL_SERVER_VERSION="$(sq "SELECT @@VERSION;" | tr '\n' ' ')" CONTAINER="$C" "$PY" python/10_environment.py \
+  || echo "Environment report failed (see above)"
 
 echo
 echo "Done. Connect: server localhost,1433 / user sa / database av_ready_saudi_dw"

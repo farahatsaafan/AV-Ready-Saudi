@@ -11,6 +11,7 @@ AV-Ready-Saudi - full pipeline on Windows (local SQL Server instance)
   7. python\05_readiness_model.py  readiness score, clustering, supervised test, sensitivity, figures
   7b. python\09_explainability.py explainable AI (SHAP) for every model, report 07
   8. python\06_run_notebook.py     runs notebooks\av_ready_saudi_results.ipynb: paper figures + tables
+  10. python\10_environment.py     docs\ENVIRONMENT.md: computer, Python and package versions, SQL Server version
 Usage (from the project folder, PowerShell 5.1 or 7):
   powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1
   powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1 -ServerInstance "localhost"
@@ -192,6 +193,10 @@ Write-Host ">>> 07_lineage_diagram.py + 08_metadata_docs.py (lineage diagram, fe
 $ErrorActionPreference = "Continue"
 & $py (Join-Path $PSScriptRoot "python\07_lineage_diagram.py")
 & $py (Join-Path $PSScriptRoot "python\08_metadata_docs.py")
+
+Write-Host ">>> 10_environment.py (computer, Python + package versions, SQL Server -> docs\ENVIRONMENT.md)" -ForegroundColor Yellow
+$env:SQL_SERVER_VERSION = (& $sqlcmd -S $ServerInstance -E -C -b -f 65001 -h -1 -W -Q "SET NOCOUNT ON; SELECT @@VERSION;") -join " "
+& $py (Join-Path $PSScriptRoot "python\10_environment.py")
 $ErrorActionPreference = "Stop"
 
 Write-Host "Done. Gold table: gold.av_readiness_region_month (export: Data\gold_export\)" -ForegroundColor Green

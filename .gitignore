@@ -29,3 +29,4 @@ reference_sample/
 
 # Local Python environment created by run_pipeline_mac.sh
 .venv/
+.venv*/

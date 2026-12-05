@@ -13,8 +13,10 @@
 > [EDA, models and evaluation](docs/reports/04_eda_and_models.md),
 > [Gold feature description + column lineage](docs/reports/05_gold_feature_description.md),
 > [SQL EDA findings](docs/reports/06_sql_eda_findings.md),
-> [explainable AI: where every result comes from](docs/reports/07_explainability.md) · [data dictionary](docs/02_data_dictionary.md) ·
-> [review note for Dr. Omar](docs/06_review_note_dr_omar.md).
+> [explainable AI: where every result comes from](docs/reports/07_explainability.md) ·
+> [environment and versions](docs/ENVIRONMENT.md) · [data dictionary](docs/02_data_dictionary.md) ·
+> [review note for Dr. Omar](docs/06_review_note_dr_omar.md) ·
+> [team playbook, in Arabic: the project from start to end](docs/08_team_playbook.md).
 
 ## 1. Question
 
@@ -86,7 +88,22 @@ comparison against the reference, and the readiness model (`python/05_readiness_
 `Data/model/`, `docs/figures/` and `docs/reports/04_eda_and_models.md`), and finally the results notebook
 (`notebooks/av_ready_saudi_results.ipynb`, run by `python/06_run_notebook.py`), which makes every figure and table of
 the paper's Results section in `docs/paper/` and checks that it reproduces the run, and step 9 writes the lineage diagram
-and reports 05-06 from the metadata. Python code runs on Python 3.9+.
+and reports 05-06 from the metadata, and step 10 records the machine, Python, package, Docker and SQL Server versions
+of the run in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md). Python 3.9+ (tested on 3.9 and 3.13). To try a new Python
+without losing the working one: `mv .venv .venv39 && PYTHON=python3.13 SA_PASSWORD='...' bash run_pipeline_mac.sh`
+(back: `rm -rf .venv && mv .venv39 .venv`).
+Without Homebrew, Python 3.13 can be added with `uv` (user folder only, no sudo):
+`python3 -m pip install --user uv && ~/Library/Python/3.9/bin/uv python install 3.13`, then
+`PYTHON="$(~/Library/Python/3.9/bin/uv python find 3.13)"`.
+
+**Built and last run with (5 Dec 2026)** — full list, read from the machine by step 10: [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md)
+
+| | |
+|---|---|
+| Computer | MacBook Air, Apple M5, 16 GB, macOS 27.2.1 (Apple Silicon is the main platform; Windows 10/11 supported through `run_pipeline.ps1`) |
+| Database | SQL Server 2022 Developer (CU28) in Docker Desktop 29.10 (container `sql2022`); Windows: local SQL Server Express / Developer |
+| Python | 3.13.18 (also tested on 3.9.6): pandas 3.1, numpy 2.5, scikit-learn 1.9, statsmodels 0.15, scipy 1.18, shap 0.54, matplotlib 3.11 |
+| Tools | Git + GitHub, VS Code (mssql and Jupyter extensions), Graphviz (optional, lineage diagram) |
 
 Windows (local SQL Server, e.g. SQLEXPRESS): `powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1`
 (add `-ServerInstance "localhost"` for a default instance). Step-by-step for the team, in Arabic:
@@ -108,7 +125,8 @@ python/05_readiness_model.py       readiness score, KMeans tiers, weather -> acc
 python/06_run_notebook.py          runs the results notebook (pipeline step 8)
 python/07_lineage_diagram.py       table-lineage diagram from metadata.lineage_tables (docs/figures/lineage_tables.png)
 python/08_metadata_docs.py         report 05 (Gold feature description + lineage) and report 06 (SQL EDA findings)
-python/09_explainability.py        explainable AI (SHAP) for every model, figures in docs/figures/xai/, report 07
+python/09_explainability.py        explainable AI (SHAP) for every model + Saudi / non-Saudi data provenance, report 07
+python/10_environment.py           docs/ENVIRONMENT.md: computer, Python and package versions, Docker, SQL Server
 notebooks/av_ready_saudi_results.ipynb  paper figures and tables, recomputed with the pipeline's own functions
 python/01_profile_raw_data.py      profiling helper
 sql/00_init.sql                    database, schemas, audit tables

@@ -1,5 +1,5 @@
 # Python packages used by the pipeline (python/00_land_raw.py ... python/06_run_notebook.py).
-# run_pipeline_mac.sh / run_pipeline.ps1 install them into ./.venv automatically. Python 3.9+.
+# run_pipeline_mac.sh / run_pipeline.ps1 install them into ./.venv automatically. Python 3.9+ (tested on 3.9 and 3.13).
 pandas>=2.0
 numpy>=1.26
 openpyxl>=3.1
